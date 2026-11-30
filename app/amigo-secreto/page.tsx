@@ -18,7 +18,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   nota: "A nota é demasiado longa (máximo 300 caracteres).",
   limite: "A tua lista já tem o máximo de 20 desejos.",
   imagem: "A imagem tem de ser JPG, PNG, WebP ou GIF, até 4 MB.",
-  "link-ou-imagem": "Junta um link ou uma imagem do presente (ou os dois).",
+  titulo: "O nome do presente é demasiado longo (máximo 200 caracteres).",
+  vazio: "Diz o que queres: escreve o nome do presente, cola um link ou junta uma imagem.",
 };
 
 type Item = {
@@ -62,8 +63,8 @@ function WishCard({ item, removable }: { item: Item; removable: boolean }) {
             <span className="wish-host">{host}</span>
           </span>
         </a>
-      ) : (
-        // A picture-only wish: the picture opens full size.
+      ) : item.imageId ? (
+        // No link: the picture opens full size.
         <a
           className="wish-link"
           href={`/media/${item.imageId}`}
@@ -72,10 +73,20 @@ function WishCard({ item, removable }: { item: Item; removable: boolean }) {
         >
           {image}
           <span className="wish-body">
-            <span className="wish-title">Imagem do presente</span>
+            <span className="wish-title">
+              {item.title || "Imagem do presente"}
+            </span>
             <span className="wish-host">Toca para ver maior</span>
           </span>
         </a>
+      ) : (
+        // Just a title.
+        <div className="wish-link">
+          {image}
+          <span className="wish-body">
+            <span className="wish-title">{item.title}</span>
+          </span>
+        </div>
       )}
       {item.note && (
         <p className="wish-note">
@@ -130,6 +141,20 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
     )}
 
     <form action={addWishlistItem} className="wish-form">
+      <p className="form-hint wish-form-hint">
+        Preenche pelo menos um: o nome, um link ou uma imagem.
+      </p>
+      <div className="form-field">
+        <label htmlFor="wish-title">O que queres?</label>
+        <input
+          id="wish-title"
+          name="title"
+          type="text"
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Ex.: um livro do Saramago"
+        />
+      </div>
       <div className="form-field">
         <label htmlFor="wish-url">Link do presente</label>
         <input
@@ -140,9 +165,6 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
           autoComplete="off"
           placeholder="https://…"
         />
-        <p className="form-hint">
-          Põe um link, uma imagem, ou os dois.
-        </p>
       </div>
       <div className="form-field">
         <label htmlFor="wish-note">Nota (opcional)</label>

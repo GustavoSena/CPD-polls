@@ -1259,6 +1259,10 @@ input[type="file"]::file-selector-button:hover {
   margin-top: 0.5rem;
 }
 
+.wish-form-hint {
+  margin-bottom: 0.9rem;
+}
+
 /* Admin: dropdown to pick the event's participants. */
 .member-picker {
   position: relative;
