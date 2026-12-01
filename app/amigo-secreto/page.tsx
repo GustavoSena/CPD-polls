@@ -18,6 +18,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   nota: "A nota é demasiado longa (máximo 300 caracteres).",
   limite: "A tua lista já tem o máximo de 20 desejos.",
   imagem: "A imagem tem de ser JPG, PNG, WebP ou GIF, até 4 MB.",
+  titulo: "O nome do presente é demasiado longo (máximo 200 caracteres).",
+  vazio: "Diz o que queres: escreve o nome do presente, cola um link ou junta uma imagem.",
 };
 
 type Item = {
@@ -37,28 +39,55 @@ function hostOf(url: string): string {
 }
 
 function WishCard({ item, removable }: { item: Item; removable: boolean }) {
-  const host = hostOf(item.url);
+  const host = item.url ? hostOf(item.url) : "";
+  const image = item.imageId ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="wish-image" src={`/media/${item.imageId}`} alt="" />
+  ) : (
+    <span className="wish-image wish-image-empty" aria-hidden="true">
+      🎁
+    </span>
+  );
   return (
     <div className="wish-card">
-      <a
-        className="wish-link"
-        href={item.url}
-        target="_blank"
-        rel="noopener noreferrer nofollow"
-      >
-        {item.imageId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="wish-image" src={`/media/${item.imageId}`} alt="" />
-        ) : (
-          <span className="wish-image wish-image-empty" aria-hidden="true">
-            🎁
+      {item.url ? (
+        <a
+          className="wish-link"
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+        >
+          {image}
+          <span className="wish-body">
+            <span className="wish-title">{item.title || host}</span>
+            <span className="wish-host">{host}</span>
           </span>
-        )}
-        <span className="wish-body">
-          <span className="wish-title">{item.title || host}</span>
-          <span className="wish-host">{host}</span>
-        </span>
-      </a>
+        </a>
+      ) : item.imageId ? (
+        // No link: the picture opens full size.
+        <a
+          className="wish-link"
+          href={`/media/${item.imageId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {image}
+          <span className="wish-body">
+            <span className="wish-title">
+              {item.title || "Imagem do presente"}
+            </span>
+            <span className="wish-host">Toca para ver maior</span>
+          </span>
+        </a>
+      ) : (
+        // Just a title.
+        <div className="wish-link">
+          {image}
+          <span className="wish-body">
+            <span className="wish-title">{item.title}</span>
+          </span>
+        </div>
+      )}
       {item.note && (
         <p className="wish-note">
           <Linkify text={item.note} />
@@ -112,6 +141,20 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
     )}
 
     <form action={addWishlistItem} className="wish-form">
+      <p className="form-hint wish-form-hint">
+        Preenche pelo menos um: o nome, um link ou uma imagem.
+      </p>
+      <div className="form-field">
+        <label htmlFor="wish-title">O que queres?</label>
+        <input
+          id="wish-title"
+          name="title"
+          type="text"
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Ex.: um livro do Saramago"
+        />
+      </div>
       <div className="form-field">
         <label htmlFor="wish-url">Link do presente</label>
         <input
@@ -120,7 +163,6 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
           type="text"
           inputMode="url"
           autoComplete="off"
-          required
           placeholder="https://…"
         />
       </div>
@@ -135,7 +177,7 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
         />
       </div>
       <div className="form-field">
-        <label htmlFor="wish-image">Imagem (opcional)</label>
+        <label htmlFor="wish-image">Imagem</label>
         <input
           id="wish-image"
           name="image"
@@ -143,12 +185,12 @@ function OwnWishlist({ items }: { items: OwnItem[] }) {
           accept="image/jpeg,image/png,image/webp,image/gif"
         />
         <p className="form-hint">
-          Tentamos ir buscar a imagem ao link. Algumas lojas (Amazon,
-          Worten, Fnac, Zara…) não deixam, por isso podes juntar uma
-          captura de ecrã ou foto do presente.
+          Sem link, basta uma foto do presente. Com link, tentamos ir buscar
+          a imagem à página; algumas lojas (Amazon, Worten, Fnac, Zara…) não
+          deixam, por isso podes juntar uma captura de ecrã.
         </p>
       </div>
-      <SubmitButton idle="Adicionar à lista" pending="A ler o link…" />
+      <SubmitButton idle="Adicionar à lista" pending="A adicionar…" />
     </form>
   </section>
   );
@@ -237,6 +279,14 @@ export default async function SecretSantaPage({
 
       <section className="card santa-reveal">
         <p className="santa-reveal-label">Vais dar um presente a</p>
+        {view.receiver.imageId && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className="avatar santa-reveal-avatar"
+            src={`/media/${view.receiver.imageId}`}
+            alt=""
+          />
+        )}
         <p className="santa-reveal-name">{view.receiver.name}</p>
         <p className="form-hint">
           É segredo! Só tu sabes isto — nem a administração vê os pares.
