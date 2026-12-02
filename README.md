@@ -59,7 +59,7 @@ npm run dev                # abre http://localhost:3000
 ```
 
 Os testes das contas das despesas correm com `npm test` e precisam de
-Node 22.6 ou mais recente.
+Node 22.7 ou mais recente.
 
 ## Mudar o design
 
