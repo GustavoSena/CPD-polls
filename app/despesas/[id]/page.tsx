@@ -273,7 +273,10 @@ export default async function ExpenseEventPage({
           <h2>Fechar contas</h2>
           <p className="form-hint">
             Quando todos tiverem posto as suas despesas, fecha as contas para
-            calcular quem paga a quem, com o mínimo de transferências.
+            calcular quem paga a quem, com o mínimo de transferências
+            {people.length > 20 &&
+              " (com mais de 20 pessoas o resultado é aproximado)"}
+            .
           </p>
           <button className="button" type="submit">
             Fechar contas

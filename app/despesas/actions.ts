@@ -1,5 +1,6 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -26,6 +27,19 @@ async function attendeeContext(formData: FormData) {
   });
   if (!event) redirect(LIST);
   return { member, event };
+}
+
+// Locks the event's row until the transaction ends and says whether its
+// accounts are closed. Every action that writes to an event takes this lock
+// first, so they run one at a time: an expense can't slip in while the
+// accounts are closing, nor a payment while they are reopening.
+async function lockEvent(
+  tx: Prisma.TransactionClient,
+  eventId: string
+): Promise<{ settled: boolean }> {
+  const rows = await tx.$queryRaw<{ settledAt: Date | null }[]>`
+    SELECT "settledAt" FROM "ExpenseEvent" WHERE id = ${eventId} FOR UPDATE`;
+  return { settled: Boolean(rows[0]?.settledAt) };
 }
 
 function done(eventId: string): never {
@@ -66,7 +80,6 @@ export async function createExpenseEvent(formData: FormData): Promise<void> {
 // attendees (everyone, unless some were left out).
 export async function addExpense(formData: FormData): Promise<void> {
   const { member, event } = await attendeeContext(formData);
-  if (event.settledAt) redirect(eventPath(event.id));
 
   const description = String(formData.get("description") ?? "").trim();
   if (!description || description.length > MAX_DESCRIPTION_LENGTH) {
@@ -81,14 +94,17 @@ export async function addExpense(formData: FormData): Promise<void> {
   );
   if (shareIds.length === 0) redirect(eventPath(event.id, "divisao"));
 
-  await prisma.expense.create({
-    data: {
-      description,
-      amountCents,
-      eventId: event.id,
-      payerId: member.id,
-      shares: { create: shareIds.map((memberId) => ({ memberId })) },
-    },
+  await prisma.$transaction(async (tx) => {
+    if ((await lockEvent(tx, event.id)).settled) return;
+    await tx.expense.create({
+      data: {
+        description,
+        amountCents,
+        eventId: event.id,
+        payerId: member.id,
+        shares: { create: shareIds.map((memberId) => ({ memberId })) },
+      },
+    });
   });
   done(event.id);
 }
@@ -96,15 +112,16 @@ export async function addExpense(formData: FormData): Promise<void> {
 // Members can only remove expenses they added, while the accounts are open.
 export async function removeExpense(formData: FormData): Promise<void> {
   const { member, event } = await attendeeContext(formData);
-  if (!event.settledAt) {
-    await prisma.expense.deleteMany({
+  await prisma.$transaction(async (tx) => {
+    if ((await lockEvent(tx, event.id)).settled) return;
+    await tx.expense.deleteMany({
       where: {
         id: String(formData.get("id") ?? ""),
         eventId: event.id,
         payerId: member.id,
       },
     });
-  }
+  });
   done(event.id);
 }
 
@@ -114,12 +131,11 @@ export async function closeAccounts(formData: FormData): Promise<void> {
   const { event } = await attendeeContext(formData);
 
   await prisma.$transaction(async (tx) => {
-    // Only one of two simultaneous clicks gets to create the transfers.
-    const closed = await tx.expenseEvent.updateMany({
-      where: { id: event.id, settledAt: null },
+    if ((await lockEvent(tx, event.id)).settled) return;
+    await tx.expenseEvent.update({
+      where: { id: event.id },
       data: { settledAt: new Date() },
     });
-    if (closed.count === 0) return;
 
     const expenses = await tx.expense.findMany({
       where: { eventId: event.id },
@@ -151,31 +167,37 @@ export async function closeAccounts(formData: FormData): Promise<void> {
 export async function reopenAccounts(formData: FormData): Promise<void> {
   const { event } = await attendeeContext(formData);
 
-  const paid = await prisma.expenseTransfer.count({
-    where: { eventId: event.id, paidAt: { not: null } },
-  });
-  if (paid > 0) redirect(eventPath(event.id, "pago"));
-
-  await prisma.$transaction([
-    prisma.expenseTransfer.deleteMany({ where: { eventId: event.id } }),
-    prisma.expenseEvent.update({
+  const blocked = await prisma.$transaction(async (tx) => {
+    await lockEvent(tx, event.id);
+    const paid = await tx.expenseTransfer.count({
+      where: { eventId: event.id, paidAt: { not: null } },
+    });
+    if (paid > 0) return true;
+    await tx.expenseTransfer.deleteMany({ where: { eventId: event.id } });
+    await tx.expenseEvent.update({
       where: { id: event.id },
       data: { settledAt: null },
-    }),
-  ]);
+    });
+    return false;
+  });
+  if (blocked) redirect(eventPath(event.id, "pago"));
   done(event.id);
 }
 
 // Ticks a transfer as paid (or undoes it). Only the two people involved can.
 export async function setTransferPaid(formData: FormData): Promise<void> {
   const { member, event } = await attendeeContext(formData);
-  await prisma.expenseTransfer.updateMany({
-    where: {
-      id: String(formData.get("id") ?? ""),
-      eventId: event.id,
-      OR: [{ fromId: member.id }, { toId: member.id }],
-    },
-    data: { paidAt: formData.get("paid") === "1" ? new Date() : null },
+  const paid = formData.get("paid") === "1";
+  await prisma.$transaction(async (tx) => {
+    await lockEvent(tx, event.id);
+    await tx.expenseTransfer.updateMany({
+      where: {
+        id: String(formData.get("id") ?? ""),
+        eventId: event.id,
+        OR: [{ fromId: member.id }, { toId: member.id }],
+      },
+      data: { paidAt: paid ? new Date() : null },
+    });
   });
   done(event.id);
 }
