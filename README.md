@@ -25,6 +25,11 @@ Site de votações da Comunidade Pouco Democrática.
 - Cada proposta define **quanto tempo dura**. Encerra quando todos os
   membros da lista votarem ou quando o tempo acabar — o que vier primeiro.
 - Os resultados só aparecem depois de a proposta encerrar.
+- **Despesas** ([/despesas](http://localhost:3000/despesas)): qualquer membro
+  cria um evento e escolhe quem vai; cada pessoa regista o que pagou (dividido
+  por todos, ou só por alguns). Ao fechar as contas, o site calcula quem paga
+  a quem com o **mínimo de transferências**; os pagamentos fazem-se por fora
+  e cada um marca a sua transferência como paga.
 
 ## Administração
 
