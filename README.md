@@ -25,6 +25,14 @@ Site de votações da Comunidade Pouco Democrática.
 - Cada proposta define **quanto tempo dura**. Encerra quando todos os
   membros da lista votarem ou quando o tempo acabar — o que vier primeiro.
 - Os resultados só aparecem depois de a proposta encerrar.
+- **Despesas** ([/despesas](http://localhost:3000/despesas)): qualquer membro
+  cria um evento e escolhe quem vai; cada pessoa regista o que pagou (dividido
+  por todos, ou só por alguns). Ao fechar as contas, o site calcula quem paga
+  a quem com o **mínimo de transferências** (garantido até 20 pessoas com
+  saldo por acertar; acima disso o resultado é aproximado e pode ter mais
+  algumas); os pagamentos fazem-se por fora e cada um marca a sua
+  transferência como paga. Quem tem despesas ou transferências
+  registadas não pode ser removido da lista de membros.
 
 ## Administração
 
@@ -49,6 +57,9 @@ createdb cpd_polls_dev     # cria a base de dados local
 npx prisma migrate deploy  # cria as tabelas
 npm run dev                # abre http://localhost:3000
 ```
+
+Os testes das contas das despesas correm com `npm test` e precisam de
+Node 22.7 ou mais recente.
 
 ## Mudar o design
 

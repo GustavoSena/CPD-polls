@@ -51,6 +51,12 @@ model Member {
   secretSantas     SecretSantaParticipant[]
   santaExclusionsA SecretSantaExclusion[]   @relation("exclusionA")
   santaExclusionsB SecretSantaExclusion[]   @relation("exclusionB")
+  // Shared expenses ("Despesas").
+  expenseEvents    ExpenseAttendee[]
+  expensesPaid     Expense[]
+  expenseShares    ExpenseShare[]
+  transfersOut     ExpenseTransfer[]        @relation("transferFrom")
+  transfersIn      ExpenseTransfer[]        @relation("transferTo")
 }
 
 // One recognized device. Created when the member signs in with an email
@@ -220,4 +226,74 @@ model WishlistItem {
   memberId  String
 
   @@index([eventId, memberId])
+}
+
+// Shared expenses ("Despesas"): a trip, dinner, etc. whose costs a group of
+// members split. While settledAt is null, attendees add expenses; closing
+// the accounts computes who pays whom (ExpenseTransfer) in as few transfers
+// as possible. Payments happen outside the site; people only tick them off.
+// A member who paid, shares or is part of a transfer can't be removed
+// (onDelete: Restrict below), so these money records never vanish silently.
+model ExpenseEvent {
+  id        String            @id @default(cuid())
+  name      String
+  createdAt DateTime          @default(now())
+  settledAt DateTime?
+  attendees ExpenseAttendee[]
+  expenses  Expense[]
+  transfers ExpenseTransfer[]
+}
+
+model ExpenseAttendee {
+  id       String       @id @default(cuid())
+  event    ExpenseEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId  String
+  member   Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  memberId String
+
+  @@unique([eventId, memberId])
+  @@index([memberId])
+}
+
+// Something one attendee paid for, in whole cents. It is divided equally
+// among the members in `shares` — everyone by default, minus whoever was
+// left out of this particular expense.
+model Expense {
+  id          String         @id @default(cuid())
+  description String
+  amountCents Int
+  createdAt   DateTime       @default(now())
+  event       ExpenseEvent   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String
+  payer       Member         @relation(fields: [payerId], references: [id], onDelete: Restrict)
+  payerId     String
+  shares      ExpenseShare[]
+
+  @@index([eventId])
+}
+
+model ExpenseShare {
+  id        String  @id @default(cuid())
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  expenseId String
+  member    Member  @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  memberId  String
+
+  @@unique([expenseId, memberId])
+}
+
+// One payment to make once the accounts are closed: `from` sends `to` the
+// amount. paidAt is set when either of them marks it as done.
+model ExpenseTransfer {
+  id          String       @id @default(cuid())
+  amountCents Int
+  paidAt      DateTime?
+  event       ExpenseEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId     String
+  from        Member       @relation("transferFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  fromId      String
+  to          Member       @relation("transferTo", fields: [toId], references: [id], onDelete: Restrict)
+  toId        String
+
+  @@index([eventId])
 }

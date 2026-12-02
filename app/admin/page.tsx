@@ -28,6 +28,8 @@ import { ProposalsAdmin } from "./ProposalsAdmin";
 export const dynamic = "force-dynamic";
 
 const ERROR_MESSAGES: Record<string, string> = {
+  "membro-despesas":
+    "Esta pessoa tem despesas ou transferências registadas em Despesas, por isso não pode ser removida.",
   "amigo-secreto-poucos": `O sorteio precisa de pelo menos ${MIN_PARTICIPANTS} participantes.`,
   "amigo-secreto-ativo": "Já há um amigo secreto a decorrer.",
   "amigo-secreto-exclusao": "Escolhe duas pessoas diferentes, ambas participantes.",

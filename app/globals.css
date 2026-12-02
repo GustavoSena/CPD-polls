@@ -1505,3 +1505,81 @@ input[autocomplete="one-time-code"] {
 #amigo-secreto {
   scroll-margin-top: 7rem;
 }
+
+/* --- Despesas (contas partilhadas) --- */
+.expense-list {
+  list-style: none;
+  margin-top: 0.5rem;
+}
+
+.expense-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-ui);
+}
+
+.expense-row:first-child {
+  border-top: none;
+}
+
+.expense-body {
+  flex: 1;
+  min-width: 10rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.expense-title {
+  font-weight: 600;
+}
+
+.expense-meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.expense-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.expense-total {
+  font-weight: 600;
+}
+
+.balance-plus {
+  color: var(--open-badge-text);
+}
+
+.balance-minus {
+  color: var(--error-text);
+}
+
+.transfer-paid .expense-title,
+.transfer-paid .expense-amount {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.expense-form {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.share-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  margin-top: 0.4rem;
+}
+
+fieldset.form-field {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}

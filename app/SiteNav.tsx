@@ -18,6 +18,13 @@ export function SiteNav({ children }: { children?: React.ReactNode }) {
       >
         Sugestões
       </Link>
+      <Link
+        href="/despesas"
+        className="nav-link"
+        aria-current={current(pathname.startsWith("/despesas"))}
+      >
+        Despesas
+      </Link>
       {children}
       <Link
         href="/new"

@@ -50,6 +50,20 @@ export async function removeMember(formData: FormData): Promise<void> {
   if (!(await isAdmin())) redirect("/admin");
   const id = String(formData.get("id") ?? "");
   const member = await prisma.member.findUnique({ where: { id } });
+  // Removing them would erase part of an event's accounts (the database
+  // refuses it too).
+  const inExpenses = await prisma.member.count({
+    where: {
+      id,
+      OR: [
+        { expensesPaid: { some: {} } },
+        { expenseShares: { some: {} } },
+        { transfersOut: { some: {} } },
+        { transfersIn: { some: {} } },
+      ],
+    },
+  });
+  if (inExpenses > 0) redirect("/admin?erro=membro-despesas");
   await prisma.$transaction([
     prisma.member.deleteMany({ where: { id } }),
     ...(member?.imageId
