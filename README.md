@@ -31,7 +31,8 @@ Site de votações da Comunidade Pouco Democrática.
   a quem com o **mínimo de transferências** (garantido até 20 pessoas com
   saldo por acertar; acima disso o resultado é aproximado e pode ter mais
   algumas); os pagamentos fazem-se por fora e cada um marca a sua
-  transferência como paga.
+  transferência como paga. Quem tem despesas ou transferências
+  registadas não pode ser removido da lista de membros.
 
 ## Administração
 
