@@ -274,8 +274,8 @@ export default async function ExpenseEventPage({
           <p className="form-hint">
             Quando todos tiverem posto as suas despesas, fecha as contas para
             calcular quem paga a quem, com o mínimo de transferências
-            {people.length > 20 &&
-              " (com mais de 20 pessoas o resultado é aproximado)"}
+            {[...net.values()].filter((cents) => cents !== 0).length > 20 &&
+              " (com mais de 20 pessoas com saldo por acertar, o resultado é aproximado)"}
             .
           </p>
           <button className="button" type="submit">
