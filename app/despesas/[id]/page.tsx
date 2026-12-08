@@ -9,6 +9,7 @@ import {
   removeExpense,
   reopenAccounts,
   setTransferPaid,
+  updateExpense,
 } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +26,12 @@ export default async function ExpenseEventPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ erro?: string }>;
+  searchParams: Promise<{ erro?: string; editar?: string }>;
 }) {
-  const [{ id }, { erro }] = await Promise.all([params, searchParams]);
+  const [{ id }, { erro, editar }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const member = await currentMember();
   if (!member) {
     return (
@@ -69,6 +73,10 @@ export default async function ExpenseEventPage({
     }))
   );
   const open = !event.settledAt;
+  // The member's own expense being corrected, if any (?editar=<id>).
+  const editing = open
+    ? event.expenses.find((e) => e.id === editar && e.payerId === member.id)
+    : undefined;
   const anyPaid = event.transfers.some((t) => t.paidAt);
 
   return (
@@ -169,6 +177,14 @@ export default async function ExpenseEventPage({
                   {formatCents(e.amountCents)}
                 </span>
                 {open && e.payerId === member.id && (
+                  <Link
+                    href={`/despesas/${event.id}?editar=${e.id}#despesa-form`}
+                    className="option-add"
+                  >
+                    Editar
+                  </Link>
+                )}
+                {open && e.payerId === member.id && (
                   <form action={removeExpense}>
                     <input type="hidden" name="eventId" value={event.id} />
                     <input type="hidden" name="id" value={e.id} />
@@ -187,8 +203,17 @@ export default async function ExpenseEventPage({
         )}
 
         {open && (
-          <form action={addExpense} className="expense-form">
+          <form
+            // Remounts when switching between adding and editing, so the
+            // fields pick up the right starting values.
+            key={editing?.id ?? "new"}
+            id="despesa-form"
+            action={editing ? updateExpense : addExpense}
+            className="expense-form"
+          >
             <input type="hidden" name="eventId" value={event.id} />
+            {editing && <input type="hidden" name="id" value={editing.id} />}
+            {editing && <h3>Editar despesa</h3>}
             <div className="form-field">
               <label htmlFor="expense-description">O que pagaste?</label>
               <input
@@ -199,6 +224,7 @@ export default async function ExpenseEventPage({
                 required
                 autoComplete="off"
                 placeholder="Ex.: Supermercado"
+                defaultValue={editing?.description}
               />
             </div>
             <div className="form-field">
@@ -211,6 +237,10 @@ export default async function ExpenseEventPage({
                 required
                 autoComplete="off"
                 placeholder="0,00"
+                defaultValue={
+                  editing &&
+                  (editing.amountCents / 100).toFixed(2).replace(".", ",")
+                }
               />
             </div>
             <fieldset className="form-field">
@@ -226,16 +256,26 @@ export default async function ExpenseEventPage({
                       type="checkbox"
                       name="shareId"
                       value={p.id}
-                      defaultChecked
+                      defaultChecked={
+                        !editing ||
+                        editing.shares.some((s) => s.memberId === p.id)
+                      }
                     />
                     {p.id === member.id ? `${p.name} (tu)` : p.name}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <button className="button" type="submit">
-              Adicionar despesa
-            </button>
+            <div className="expense-form-actions">
+              <button className="button" type="submit">
+                {editing ? "Guardar alterações" : "Adicionar despesa"}
+              </button>
+              {editing && (
+                <Link href={`/despesas/${event.id}`} className="option-remove">
+                  Cancelar
+                </Link>
+              )}
+            </div>
           </form>
         )}
       </section>

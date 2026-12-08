@@ -1583,3 +1583,18 @@ fieldset.form-field {
   padding: 0;
   min-width: 0;
 }
+
+.expense-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.expense-form h3 {
+  margin-bottom: 1rem;
+}
+
+/* "Editar" jumps to the form; keep its title clear of the sticky header. */
+#despesa-form {
+  scroll-margin-top: 5rem;
+}

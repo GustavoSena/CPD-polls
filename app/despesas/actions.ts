@@ -76,23 +76,37 @@ export async function createExpenseEvent(formData: FormData): Promise<void> {
   redirect(eventPath(event.id));
 }
 
+// Reads and checks the expense form (used to add and to edit). `back` is
+// where to send the member, with the reason, when something is wrong.
+function expenseInput(
+  formData: FormData,
+  attendees: { memberId: string }[],
+  back: (erro: string) => string
+) {
+  const description = String(formData.get("description") ?? "").trim();
+  if (!description || description.length > MAX_DESCRIPTION_LENGTH) {
+    redirect(back("descricao"));
+  }
+  const amountCents = parseCents(String(formData.get("amount") ?? ""));
+  if (!amountCents) redirect(back("valor"));
+
+  const attendeeIds = new Set(attendees.map((a) => a.memberId));
+  const shareIds = [...new Set(formData.getAll("shareId").map(String))].filter(
+    (id) => attendeeIds.has(id)
+  );
+  if (shareIds.length === 0) redirect(back("divisao"));
+  return { description, amountCents, shareIds };
+}
+
 // Adds something the current member paid for, divided among the ticked
 // attendees (everyone, unless some were left out).
 export async function addExpense(formData: FormData): Promise<void> {
   const { member, event } = await attendeeContext(formData);
-
-  const description = String(formData.get("description") ?? "").trim();
-  if (!description || description.length > MAX_DESCRIPTION_LENGTH) {
-    redirect(eventPath(event.id, "descricao"));
-  }
-  const amountCents = parseCents(String(formData.get("amount") ?? ""));
-  if (!amountCents) redirect(eventPath(event.id, "valor"));
-
-  const attendeeIds = new Set(event.attendees.map((a) => a.memberId));
-  const shareIds = [...new Set(formData.getAll("shareId").map(String))].filter(
-    (id) => attendeeIds.has(id)
+  const { description, amountCents, shareIds } = expenseInput(
+    formData,
+    event.attendees,
+    (erro) => eventPath(event.id, erro)
   );
-  if (shareIds.length === 0) redirect(eventPath(event.id, "divisao"));
 
   await prisma.$transaction(async (tx) => {
     if ((await lockEvent(tx, event.id)).settled) return;
@@ -104,6 +118,32 @@ export async function addExpense(formData: FormData): Promise<void> {
         payerId: member.id,
         shares: { create: shareIds.map((memberId) => ({ memberId })) },
       },
+    });
+  });
+  done(event.id);
+}
+
+// Fixes a mistake in an expense: what it was, how much, or who it is divided
+// among. Like removing, only whoever added it can, while the accounts are open.
+export async function updateExpense(formData: FormData): Promise<void> {
+  const { member, event } = await attendeeContext(formData);
+  const id = String(formData.get("id") ?? "");
+  const { description, amountCents, shareIds } = expenseInput(
+    formData,
+    event.attendees,
+    (erro) => `${eventPath(event.id, erro)}&editar=${encodeURIComponent(id)}`
+  );
+
+  await prisma.$transaction(async (tx) => {
+    if ((await lockEvent(tx, event.id)).settled) return;
+    const updated = await tx.expense.updateMany({
+      where: { id, eventId: event.id, payerId: member.id },
+      data: { description, amountCents },
+    });
+    if (updated.count === 0) return;
+    await tx.expenseShare.deleteMany({ where: { expenseId: id } });
+    await tx.expenseShare.createMany({
+      data: shareIds.map((memberId) => ({ expenseId: id, memberId })),
     });
   });
   done(event.id);
